@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>infinitex_editz | Cinematic Video Editor</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+  
+  <style>
+    :root {
+      --bg: #0B0B0F;
+      --bg-elevated: #12121A;
+      --fg: #FFFFFF;
+      --fg-muted: #6B6B7B;
+      --accent-purple: #a855f7;
+      --accent-red: #ff0033;
+      --accent-blue: #00d4ff;
+      --border: #1F1F2E;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      #cursorCanvas { display: none; }
+    }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background-color: var(--bg);
+      color: var(--fg);
+      overflow-x: hidden;
+      line-height: 1.5;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--accent-purple); border-radius: 10px; }
+
+    /* Typography */
+    h1, h2, h3, h4, h5, h6 {
+      font-family: 'Bebas Neue', sans-serif;
+      letter-spacing: 0.04em;
+      font-weight: 400;
+    }
+
+    /* Canvas Background */
+    #cursorCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Grain Texture */
+    .grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.03;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+
+    /* Reveal Animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(40px);
+      transition: all 1s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .reveal-d-1 { transition-delay: 0.1s; }
+    .reveal-d-2 { transition-delay: 0.2s; }
+    .reveal-d-3 { transition-delay: 0.3s; }
+    .reveal-d-4 { transition-delay: 0.4s; }
+
+    /* Buttons */
+    .btn-primary {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 32px;
+      background: linear-gradient(135deg, var(--accent-purple), var(--accent-red));
+      color: white;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      border: none;
+      cursor: pointer;
+      transition: all 0.4s ease;
+      text-decoration: none;
+      overflow: hidden;
+    }
+    .btn-primary:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 15px 30px -5px rgba(168, 85, 247, 0.4);
+    }
+
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 16px 32px;
+      background: transparent;
+      color: var(--fg);
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 18px;
+      letter-spacing: 0.1em;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.4s ease;
+      text-decoration: none;
+    }
+    .btn-outline:hover {
+      border-color: var(--accent-purple);
+      background: rgba(168, 85, 247, 0.05);
+    }
+
+    /* Navigation */
+    .nav-link {
+      position: relative;
+      color: var(--fg-muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: color 0.3s;
+    }
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 0;
+      height: 1px;
+      background: var(--fg);
+      transition: width 0.3s;
+    }
+    .nav-link:hover {
+      color: var(--fg);
+    }
+    .nav-link:hover::after {
+      width: 100%;
+    }
+
+    /* Hero Background Elements */
+    .hero-glow {
+      position: absolute;
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      filter: blur(120px);
+      opacity: 0.15;
+      pointer-events: none;
+    }
+
+    /* Keyword Animation */
+    .keyword-animate {
+      opacity: 0;
+      transform: translateY(20px);
+      animation: fadeUp 0.6s ease forwards;
+    }
+    @keyframes fadeUp {
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Portfolio Grid */
+    .portfolio-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-elevated);
+      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .portfolio-card:hover {
+      transform: scale(1.02);
+    }
+    .portfolio-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(11,11,15,0.9) 0%, transparent 60%);
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+    .portfolio-card:hover::before {
+      opacity: 1;
+    }
+    .portfolio-overlay {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 24px;
+      z-index: 2;
+      transform: translateY(20px);
+      opacity: 0;
+      transition: all 0.4s ease;
+    }
+    .portfolio-card:hover .portfolio-overlay {
+      transform: translateY(0);
+      opacity: 1;
+    }
+
+    /* Service Card */
+    .service-box {
+      border: 1px solid var(--border);
+      padding: 40px;
+      transition: all 0.4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .service-box::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 2px;
+      height: 0;
+      background: var(--accent-purple);
+      transition: height 0.4s ease;
+    }
+    .service-box:hover {
+      border-color: var(--accent-purple);
+      background: rgba(168, 85, 247, 0.02);
+    }
+    .service-box:hover::after {
+      height: 100%;
+    }
+
+    /* Form Inputs */
+    .input-field {
+      width: 100%;
+      padding: 18px;
+      background: rgba(255,255,255,0.02);
+      border: 1px solid var(--border);
+      color: var(--fg);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 15px;
+      transition: border-color 0.3s;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--accent-purple);
+    }
+
+    /* Mobile Menu */
+    .mobile-menu {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 32px;
+      transform: translateX(100%);
+      transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .mobile-menu.open {
+      transform: translateX(0);
+    }
+    .mobile-menu .nav-link {
+      font-size: 24px;
+      font-family: 'Bebas Neue', sans-serif;
+      letter-spacing: 0.1em;
+    }
+  </style>
+</head>
+<body>
+  <!-- Background Canvas -->
+  <canvas id="cursorCanvas"></canvas>
+  
+  <!-- Grain Overlay -->
+  <div class="grain"></div>
+
+  <!-- Header -->
+  <header class="fixed top-0 left-0 right-0 z-50 transition-all duration-500" id="mainHeader">
+    <div class="max-w-7xl mx-auto px-6 lg:px-12 py-6 flex items-center justify-between">
+      <a href="#home" class="text-xl tracking-widest font-bold">
+        <span style="color: var(--accent-purple);">infinitex</span><span class="text-white">_editz</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-10">
+        <a href="#home" class="nav-link">Home</a>
+        <a href="#portfolio" class="nav-link">Portfolio</a>
+        <a href="#services" class="nav-link">Services</a>
+        <a href="#about" class="nav-link">About</a>
+        <a href="#contact" class="nav-link">Contact</a>
+      </nav>
+
+      <button class="md:hidden z-50" id="menuToggle" aria-label="Menu">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="3" y1="6" x2="21" y2="6" class="origin-center transition-transform duration-300" id="l1"></line>
+          <line x1="3" y1="12" x2="21" y2="12" class="transition-opacity duration-300" id="l2"></line>
+          <line x1="3" y1="18" x2="21" y2="18" class="origin-center transition-transform duration-300" id="l3"></line>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Mobile Menu -->
+  <div class="mobile-menu" id="mobileNav">
+    <a href="#home" class="nav-link">Home</a>
+    <a href="#portfolio" class="nav-link">Portfolio</a>
+    <a href="#services" class="nav-link">Services</a>
+    <a href="#about" class="nav-link">About</a>
+    <a href="#contact" class="nav-link">Contact</a>
+  </div>
+
+  <main class="relative z-10">
+    <!-- HERO -->
+    <section id="home" class="h-screen flex items-center justify-center relative overflow-hidden">
+      <div class="hero-glow" style="background: var(--accent-purple); top: -20%; left: -10%;"></div>
+      <div class="hero-glow" style="background: var(--accent-red); bottom: -20%; right: -10%;"></div>
+      
+      <div class="max-w-6xl mx-auto px-6 text-center relative z-10">
+        <p class="reveal text-sm uppercase tracking-[0.3em] mb-6" style="color: var(--accent-purple);">Cinematic Video Editor</p>
+        
+        <h1 class="reveal reveal-d-1 text-5xl md:text-7xl lg:text-8xl leading-[0.9] mb-8">
+          Turning Raw Footage<br>
+          <span class="text-transparent bg-clip-text bg-gradient-to-r from-purple-500 to-red-500">Into Cinematic Stories</span>
+        </h1>
+        
+        <p class="reveal reveal-d-2 text-lg md:text-xl mb-12 max-w-xl mx-auto" style="color: var(--fg-muted);">
+          Wedding Films | Reels | Creative Video Editing
+        </p>
+
+        <div class="reveal reveal-d-3 flex flex-col sm:flex-row gap-4 justify-center">
+          <a href="#portfolio" class="btn-primary">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+            Watch My Work
+          </a>
+          <a href="#contact" class="btn-outline">
+            Book on WhatsApp
+          </a>
+        </div>
+      </div>
+
+      <!-- Scroll Indicator -->
+      <div class="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 animate-bounce">
+        <span class="text-xs tracking-widest uppercase" style="color: var(--fg-muted);">Scroll</span>
+        <svg width="16" height="24" viewBox="0 0 16 24" fill="none" stroke="var(--fg-muted)" stroke-width="1.5">
+          <rect x="1" y="1" width="14" height="22" rx="7"></rect>
+          <circle cx="8" cy="8" r="2" fill="var(--fg-muted)"></circle>
+        </svg>
+      </div>
+    </section>
+
+    <!-- IDENTITY STRIP -->
+    <section class="py-20 border-y" style="border-color: var(--border);">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="flex flex-wrap justify-center gap-x-12 gap-y-6 md:gap-y-0" id="keywords">
+          <span class="keyword-animate text-2xl md:text-3xl font-bold" style="animation-delay: 0.1s;">Cinematic Cuts</span>
+          <span class="keyword-animate text-2xl md:text-3xl font-bold" style="animation-delay: 0.2s; color: var(--fg-muted);">Beat Sync</span>
+          <span class="keyword-animate text-2xl md:text-3xl font-bold" style="animation-delay: 0.3s;">Emotional Flow</span>
+          <span class="keyword-animate text-2xl md:text-3xl font-bold" style="animation-delay: 0.4s; color: var(--fg-muted);">Creative Transitions</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- PORTFOLIO PREVIEW -->
+    <section id="portfolio" class="py-32 relative">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-end mb-16">
+          <div>
+            <p class="reveal text-sm uppercase tracking-widest mb-3" style="color: var(--accent-red);">Selected Work</p>
+            <h2 class="reveal reveal-d-1 text-5xl md:text-6xl">Portfolio</h2>
+          </div>
+          <a href="#portfolio" class="reveal reveal-d-2 mt-4 md:mt-0 text-sm uppercase tracking-widest border-b pb-1 hover:border-purple-500 transition-colors">View All Projects</a>
+        </div>
+
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <!-- Item 1 -->
+          <div class="reveal portfolio-card aspect-[9/16] md:aspect-[9/14]">
+            <div class="absolute inset-0 bg-gradient-to-br from-purple-900/20 to-black"></div>
+            <div class="portfolio-overlay">
+              <span class="text-xs uppercase tracking-widest" style="color: var(--accent-purple);">Wedding Film</span>
+              <h3 class="text-xl mt-1">Eternal Vows</h3>
+            </div>
+          </div>
+
+          <!-- Item 2 -->
+          <div class="reveal reveal-d-1 portfolio-card aspect-[9/16] md:aspect-[9/14]">
+            <div class="absolute inset-0 bg-gradient-to-br from-red-900/20 to-black"></div>
+            <div class="portfolio-overlay">
+              <span class="text-xs uppercase tracking-widest" style="color: var(--accent-red);">Instagram Reel</span>
+              <h3 class="text-xl mt-1">Viral Beat Edit</h3>
+            </div>
+          </div>
+
+          <!-- Item 3: Instagram Embed -->
+          <div class="reveal reveal-d-2 portfolio-card aspect-[9/16] md:aspect-[9/14] flex items-center justify-center p-4" style="background: #000;">
+             <blockquote class="instagram-media" data-instgrm-captioned data-instgrm-permalink="https://www.instagram.com/reel/DUDeyguDISf/" data-instgrm-version="14" style=" background:#FFF; border:0; border-radius:3px; box-shadow:0 0 1px 0 rgba(0,0,0,0.5),0 1px 10px 0 rgba(0,0,0,0.15); margin: 1px; max-width:540px; min-width:200px; padding:0; width:99.375%; width:-webkit-calc(100% - 2px); width:calc(100% - 2px);">
+               <div style="padding:16px;"> 
+                 <a href="https://www.instagram.com/reel/DUDeyguDISf/" style=" background:#FFFFFF; line-height:0; padding:0 0; text-align:center; width:100%;" target="_blank"> 
+                   <div style=" display: flex; flex-direction: row; align-items: center;"> 
+                     <div style="background-color: #F4F4F4; border-radius: 50%; flex-grow: 0; height: 40px; margin-right: 14px; width: 40px;"></div> 
+                     <div style="display: flex; flex-direction: column; flex-grow: 1; justify-content: center;"> 
+                       <div style=" background-color: #F4F4F4; border-radius: 4px; flex-grow: 0; height: 14px; margin-bottom: 6px; width: 100px;"></div> 
+                       <div style=" background-color: #F4F4F4; border-radius: 4px; flex-grow: 0; height: 14px; width: 60px;"></div>
+                     </div>
+                   </div>
+                   <div style="padding: 19% 0;"></div> 
+                   <div style="display:block; height:50px; margin:0 auto 12px; width:50px;">
+                     <svg width="50px" height="50px" viewBox="0 0 60 60" version="1.1" xmlns="http://www.w3.org/2000/svg"><g stroke="none" stroke-width="1" fill="none" fill-rule="evenodd"><g fill="#000000"><path d="M556.869,30.41 C554.814,30.41 553.148,32.076 553.148,34.131 C553.148,36.186 554.814,37.852 556.869,37.852 C558.924,37.852 560.59,36.186 560.59,34.131 C560.59,32.076 558.924,30.41 556.869,30.41 M541,60.657 C535.114,60.657 530.342,55.887 530.342,50 C530.342,44.114 535.114,39.342 541,39.342 C546.887,39.342 551.658,44.114 551.658,50 C551.658,55.887 546.887,60.657 541,60.657 M541,33.886 C532.1,33.886 524.886,41.1 524.886,50 C524.886,58.899 532.1,66.113 541,66.113 C549.9,66.113 557.115,58.899 557.115,50 C557.115,41.1 549.9,33.886 541,33.886"></path></g></g></svg>
+                   </div>
+                   <div style="padding-top: 8px;"> <div style=" color:#3897f0; font-family:Arial,sans-serif; font-size:14px; font-style:normal; font-weight:550; line-height:18px;">View this post on Instagram</div></div>
+                 </a> 
+               </div>
+            </blockquote>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SERVICES -->
+    <section id="services" class="py-32 relative" style="background: var(--bg-elevated);">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="text-center mb-20">
+          <p class="reveal text-sm uppercase tracking-widest mb-3" style="color: var(--accent-blue);">What I Do</p>
+          <h2 class="reveal reveal-d-1 text-5xl md:text-6xl">Services</h2>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-8">
+          <!-- Service 1 -->
+          <div class="reveal service-box">
+            <h3 class="text-3xl mb-4">Wedding Video Editing</h3>
+            <p class="text-base mb-6" style="color: var(--fg-muted);">Transforming wedding footage into timeless cinematic films with emotional depth.</p>
+            <a href="#contact" class="text-sm uppercase tracking-widest border-b border-purple-500 text-purple-400 hover:text-white transition-colors">DM on WhatsApp</a>
+          </div>
+
+          <!-- Service 2 -->
+          <div class="reveal reveal-d-1 service-box">
+            <h3 class="text-3xl mb-4">Instagram Reel Editing</h3>
+            <p class="text-base mb-6" style="color: var(--fg-muted);">High-retention reels designed for virality with trending transitions and beat sync.</p>
+            <a href="#contact" class="text-sm uppercase tracking-widest border-b border-purple-500 text-purple-400 hover:text-white transition-colors">DM on WhatsApp</a>
+          </div>
+
+          <!-- Service 3 -->
+          <div class="reveal service-box">
+            <h3 class="text-3xl mb-4">Cinematic Short Edits</h3>
+            <p class="text-base mb-6" style="color: var(--fg-muted);">Professional color grading and storytelling for short-form cinematic content.</p>
+            <a href="#contact" class="text-sm uppercase tracking-widest border-b border-purple-500 text-purple-400 hover:text-white transition-colors">DM on WhatsApp</a>
+          </div>
+
+          <!-- Service 4 -->
+          <div class="reveal reveal-d-1 service-box">
+            <h3 class="text-3xl mb-4">Custom Creative Projects</h3>
+            <p class="text-base mb-6" style="color: var(--fg-muted);">Tailored editing solutions for unique creative visions and brand stories.</p>
+            <a href="#contact" class="text-sm uppercase tracking-widest border-b border-purple-500 text-purple-400 hover:text-white transition-colors">DM on WhatsApp</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHY CHOOSE -->
+    <section class="py-32 relative">
+      <div class="max-w-5xl mx-auto px-6">
+        <div class="text-center mb-20">
+          <h2 class="reveal text-5xl md:text-6xl">Why infinitex_editz</h2>
+        </div>
+
+        <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8 text-center">
+          <div class="reveal">
+            <div class="text-4xl mb-4 font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-500 to-red-500">01</div>
+            <h4 class="text-xl mb-2">Creative Storytelling</h4>
+            <p class="text-sm" style="color: var(--fg-muted);">Narratives that connect.</p>
+          </div>
+          <div class="reveal reveal-d-1">
+            <div class="text-4xl mb-4 font-bold text-transparent bg-clip-text bg-gradient-to-r from-red-500 to-purple-500">02</div>
+            <h4 class="text-xl mb-2">Modern Reel Style</h4>
+            <p class="text-sm" style="color: var(--fg-muted);">Trend-focused editing.</p>
+          </div>
+          <div class="reveal reveal-d-2">
+            <div class="text-4xl mb-4 font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-500 to-blue-500">03</div>
+            <h4 class="text-xl mb-2">High-Retention Edits</h4>
+            <p class="text-sm" style="color: var(--fg-muted);">Designed to captivate.</p>
+          </div>
+          <div class="reveal reveal-d-3">
+            <div class="text-4xl mb-4 font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-500 to-purple-500">04</div>
+            <h4 class="text-xl mb-2">Fast Delivery</h4>
+            <p class="text-sm" style="color: var(--fg-muted);">Reliable turnaround.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABOUT -->
+    <section id="about" class="py-32 relative" style="background: var(--bg-elevated);">
+      <div class="max-w-4xl mx-auto px-6 text-center">
+        <p class="reveal text-sm uppercase tracking-widest mb-6" style="color: var(--accent-purple);">About</p>
+        <h2 class="reveal reveal-d-1 text-4xl md:text-5xl mb-8 leading-tight">
+          "I transform raw clips into cinematic stories that feel powerful and memorable."
+        </h2>
+        <p class="reveal reveal-d-2 text-lg" style="color: var(--fg-muted);">
+          Every project receives dedicated creative focus. Whether it's a wedding film capturing once-in-a-lifetime moments or a reel designed to stop the scroll — quality and storytelling come first.
+        </p>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section id="contact" class="py-32 relative">
+      <div class="max-w-7xl mx-auto px-6">
+        <div class="text-center mb-16">
+          <p class="reveal text-sm uppercase tracking-widest mb-4" style="color: var(--accent-red);">Contact</p>
+          <h2 class="reveal reveal-d-1 text-5xl md:text-6xl">Let's Create Something Cinematic</h2>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-16 items-start">
+          <div class="reveal">
+            <h3 class="text-2xl mb-8">Direct Connections</h3>
+            
+            <a href="https://wa.me/1234567890" target="_blank" class="flex items-center gap-5 p-6 mb-4 border transition-all hover:border-green-500 hover:bg-green-500/5" style="border-color: var(--border);">
+              <div class="w-12 h-12 rounded-full flex items-center justify-center bg-green-500/10">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+              </div>
+              <div>
+                <p class="font-semibold text-lg">WhatsApp</p>
+                <p class="text-sm" style="color: var(--fg-muted);">Quick response</p>
+              </div>
+            </a>
+
+            <a href="https://instagram.com/infinitex_editz" target="_blank" class="flex items-center gap-5 p-6 border transition-all hover:border-pink-500 hover:bg-pink-500/5" style="border-color: var(--border);">
+              <div class="w-12 h-12 rounded-full flex items-center justify-center bg-pink-500/10">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#E4405F" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path></svg>
+              </div>
+              <div>
+                <p class="font-semibold text-lg">Instagram</p>
+                <p class="text-sm" style="color: var(--fg-muted);">@infinitex_editz</p>
+              </div>
+            </a>
+          </div>
+
+          <div class="reveal reveal-d-1">
+            <form id="contactForm" class="space-y-6">
+              <input type="text" placeholder="Your Name" class="input-field" required>
+              <select class="input-field" required>
+                <option value="" disabled selected>Select Project Type</option>
+                <option value="wedding">Wedding Film</option>
+                <option value="reel">Instagram Reel</option>
+                <option value="short">Cinematic Short</option>
+                <option value="custom">Custom Project</option>
+              </select>
+              <textarea placeholder="Your Message" rows="5" class="input-field" required></textarea>
+              <button type="submit" class="btn-primary w-full justify-center">Send Message</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="py-12 border-t" style="border-color: var(--border); background: var(--bg-elevated);">
+    <div class="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center gap-6">
+      <div>
+        <span class="text-lg font-bold">infinitex_editz</span>
+        <p class="text-sm mt-1" style="color: var(--fg-muted);">DM for Paid Projects</p>
+      </div>
+      
+      <div class="flex gap-4">
+        <a href="https://instagram.com/infinitex_editz" target="_blank" class="w-10 h-10 rounded-full border flex items-center justify-center hover:bg-white hover:text-black transition-all" style="border-color: var(--border);" aria-label="Instagram">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="20" height="20" rx="5"></rect><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path></svg>
+        </a>
+        <a href="https://wa.me/1234567890" target="_blank" class="w-10 h-10 rounded-full border flex items-center justify-center hover:bg-white hover:text-black transition-all" style="border-color: var(--border);" aria-label="WhatsApp">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/></svg>
+        </a>
+      </div>
+
+      <p class="text-sm" style="color: var(--fg-muted);">infinitex_editz © 2026</p>
+    </div>
+  </footer>
+
+  <!-- Instagram Embed Script -->
+  <script async src="//www.instagram.com/embed.js"></script>
+
+  <script>
+    // ===================
+    // INITIALIZATION
+    // ===================
+    const canvas = document.getElementById('cursorCanvas');
+    const ctx = canvas.getContext('2d');
+    let width, height, mouse, particles, animationId;
+    
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ===================
+    // CURSOR PARTICLE EFFECT
+    // ===================
+    class Particle {
+      constructor(x, y, color) {
+        const eps = 0.001;
+        this.x = x || Math.random() * width;
+        this.y = y || Math.random() * height;
+        this.vx = (Math.random() - 0.5) * 2;
+        this.vy = (Math.random() - 0.5) * 2;
+        this.life = 1.0;
+        this.decay = Math.random() * 0.02 + 0.005;
+        this.radius = Math.max(eps, Math.random() * 3 + 1);
+        this.color = color || [168, 85, 247]; // Default Purple
+      }
+
+      update() {
+        this.x += this.vx;
+        this.y += this.vy;
+        this.life -= this.decay;
+        this.vx *= 0.99;
+        this.vy *= 0.99;
+      }
+
+      draw() {
+        if (this.life <= 0) return;
+        ctx.beginPath();
+        const r = Math.max(0.001, this.radius * this.life);
+        ctx.arc(this.x, this.y, r, 0, Math.PI * 2);
+        const alpha = Math.max(0, Math.min(1, this.life * 0.5));
+        ctx.fillStyle = `rgba(${this.color[0]}, ${this.color[1]}, ${this.color[2]}, ${alpha})`;
+        ctx.fill();
+      }
+    }
+
+    function initCanvas() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+      mouse = { x: width / 2, y: height / 2 };
+      particles = [];
+    }
+
+    function createParticles(x, y, count) {
+      if (prefersReducedMotion) return;
+      const colors = [
+        [168, 85, 247], // Purple
+        [255, 0, 51],   // Red
+        [0, 212, 255]   // Blue
+      ];
+      for (let i = 0; i < count; i++) {
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        particles.push(new Particle(x, y, color));
+      }
+    }
+
+    function animateCanvas() {
+      if (prefersReducedMotion) return;
+      
+      ctx.clearRect(0, 0, width, height);
+      
+      // Filter dead particles
+      particles = particles.filter(p => p.life > 0);
+
+      // Update and draw
+      particles.forEach(p => {
+        p.update();
+        p.draw();
+      });
+
+      // Connect close particles
+      for (let i = 0; i < particles.length; i++) {
+        for (let j = i + 1; j < particles.length; j++) {
+          const dx = particles[i].x - particles[j].x;
+          const dy = particles[i].y - particles[j].y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          
+          if (dist < 100) {
+            ctx.beginPath();
+            ctx.strokeStyle = `rgba(168, 85, 247, ${0.1 * (1 - dist / 100)})`;
+            ctx.lineWidth = 0.5;
+            ctx.moveTo(particles[i].x, particles[i].y);
+            ctx.lineTo(particles[j].x, particles[j].y);
+            ctx.stroke();
+          }
+        }
+      }
+
+      animationId = requestAnimationFrame(animateCanvas);
+    }
+
+    // ===================
+    // SCROLL REVEAL
+    // ===================
+    const revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+        }
+      });
+    }, { threshold: 0.1, rootMargin: '0px' });
+
+    // ===================
+    // HEADER SCROLL
+    // ===================
+    const header = document.getElementById('mainHeader');
+    let lastScroll = 0;
+
+    function handleScroll() {
+      const currentScroll = window.pageYOffset;
+      if (currentScroll > 100) {
+        header.style.background = 'rgba(11, 11, 15, 0.9)';
+        header.style.backdropFilter = 'blur(10px)';
+        header.style.borderBottom = '1px solid #1F1F2E';
+      } else {
+        header.style.background = 'transparent';
+        header.style.backdropFilter = 'none';
+        header.style.borderBottom = 'none';
+      }
+      lastScroll = currentScroll;
+    }
+
+    // ===================
+    // MOBILE MENU
+    // ===================
+    const menuToggle = document.getElementById('menuToggle');
+    const mobileNav = document.getElementById('mobileNav');
+    const l1 = document.getElementById('l1');
+    const l2 = document.getElementById('l2');
+    const l3 = document.getElementById('l3');
+    let menuOpen = false;
+
+    function toggleMenu() {
+      menuOpen = !menuOpen;
+      if (menuOpen) {
+        mobileNav.classList.add('open');
+        l1.style.transform = 'rotate(45deg) translateY(5.5px)';
+        l2.style.opacity = '0';
+        l3.style.transform = 'rotate(-45deg) translateY(-5.5px)';
+        document.body.style.overflow = 'hidden';
+      } else {
+        mobileNav.classList.remove('open');
+        l1.style.transform = '';
+        l2.style.opacity = '1';
+        l3.style.transform = '';
+        document.body.style.overflow = '';
+      }
+    }
+
+    // ===================
+    // EVENT LISTENERS
+    // ===================
+    window.addEventListener('resize', () => {
+      initCanvas();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (mouse) {
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+        createParticles(mouse.x, mouse.y, 1);
+      }
+    });
+
+    window.addEventListener('scroll', handleScroll);
+
+    if (menuToggle) {
+      menuToggle.addEventListener('click', toggleMenu);
+    }
+
+    // Close mobile menu on link click
+    document.querySelectorAll('.mobile-menu .nav-link').forEach(link => {
+      link.addEventListener('click', () => {
+        if (menuOpen) toggleMenu();
+      });
+    });
+
+    // Contact Form
+    document.getElementById('contactForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      alert("Form submitted! Connect this to your backend or email service.");
+    });
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      initCanvas();
+      if (!prefersReducedMotion) {
+        animateCanvas();
+      }
+      
+      document.querySelectorAll('.reveal').forEach(el => {
+        revealObserver.observe(el);
+      });
+    });
+
+  </script>
+</body>
+</html>
